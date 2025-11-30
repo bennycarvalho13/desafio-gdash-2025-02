@@ -1,39 +1,57 @@
-version: "3.8"
+version: "3.9"
+
 services:
   mongo:
-    image: mongo:6.0
-    container_name: gdash_mongo
+    image: mongo:7
+    container_name: weather-mongo
     restart: always
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: example
-    volumes:
-      - mongo_data:/data/db
     ports:
       - "27017:27017"
-
-  mongo-express:
-    image: mongo-express:1.0
-    container_name: gdash_mongo_express
-    restart: always
-    environment:
-      ME_CONFIG_MONGODB_ADMINUSERNAME: root
-      ME_CONFIG_MONGODB_ADMINPASSWORD: example
-      ME_CONFIG_MONGODB_SERVER: mongo
-    depends_on:
-      - mongo
-    ports:
-      - "8081:8081"
+    volumes:
+      - ./data/mongo:/data/db
+    networks:
+      - weather-net
 
   rabbitmq:
-    image: rabbitmq:3.11-management
-    container_name: gdash_rabbitmq
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
-    ports:
-      - "5672:5672"
-      - "15672:15672" # management UI
+    image: rabbitmq:3-management
+    container_name: weather-rabbit
+    restart: always
+    # Sem porta mapeada (Codespaces já cuida disso)
+    networks:
+      - weather-net
 
-volumes:
-  mongo_data:
+  api:
+    build: ./backend
+    container_name: weather-api
+    restart: always
+    depends_on:
+      - mongo
+      - rabbitmq
+    ports:
+      - "3000:3000"
+    networks:
+      - weather-net
+
+  collector:
+    build: ./collector
+    container_name: weather-collector
+    restart: always
+    depends_on:
+      - rabbitmq
+    networks:
+      - weather-net
+
+  frontend:
+    build: ./frontend
+    container_name: weather-frontend
+    restart: always
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+    networks:
+      - weather-net
+
+networks:
+  weather-net:
+    driver: bridge
